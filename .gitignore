@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Generated figures/metrics (auto-created by scripts/run_prototype.py) —
+# final copies used by the posters live in posters/figures/ instead,
+# which IS tracked.
+results/
+results/*.png
+results/*.svg
+results/*.pdf
+results/*.json
+
+# LaTeX build artifacts
+posters/*.aux
+posters/*.bbl
+posters/*.blg
+posters/*.log
+posters/*.out
+posters/*.toc
+posters/*.nav
+posters/*.snm
+posters/*.vrb
+posters/*.pdf
+
+# OS files
+.DS_Store
+Thumbs.db
