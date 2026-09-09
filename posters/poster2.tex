@@ -1,0 +1,212 @@
+% Poster 2: Multimodal VAE for TCGA Multi-Omics Integration
+% DT8122 Probabilistic Artificial Intelligence
+% Compile: pdflatex poster2.tex && bibtex poster2 && pdflatex poster2.tex && pdflatex poster2.tex
+%
+% Requires: beamer, beamerposter, graphicx, natbib
+% Install (TeX Live): tlmgr install beamerposter
+%
+% Architecture diagrams are hand-authored SVG files in figures/concept/*.svg
+% (fully editable, not AI-generated images), rendered to PDF via rsvg-convert
+% for embedding. Result plots in figures/*.pdf are matplotlib/seaborn output
+% from this repository's own scripts/run_prototype.py, computed on the
+% held-out TEST split only.
+
+\documentclass[final]{beamer}
+\usepackage[size=a0, orientation=portrait, scale=1.10]{beamerposter}
+\usetheme{Berlin}
+\usecolortheme{seahorse}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{natbib}
+\bibpunct{(}{)}{;}{a}{,}{,}
+\usepackage{hyperref}
+\usepackage{multicol}
+
+% Colour scheme
+\definecolor{primaryblue}{HTML}{0279EE}
+\definecolor{accentorange}{HTML}{FF9400}
+\definecolor{darkgray}{HTML}{333333}
+\definecolor{lightbg}{HTML}{F5F8FC}
+\definecolor{mrnacolor}{HTML}{0279EE}
+\definecolor{mirnacolor}{HTML}{75A025}
+\definecolor{methcolor}{HTML}{FF9400}
+\definecolor{cnvcolor}{HTML}{FD9BED}
+\definecolor{sharedcolor}{HTML}{9B59B6}
+
+\setbeamercolor{block title}{fg=white, bg=primaryblue}
+\setbeamercolor{block body}{fg=darkgray, bg=lightbg}
+\setbeamercolor{block alerted title}{fg=white, bg=accentorange}
+\setbeamercolor{block alerted body}{fg=darkgray, bg=lightbg}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{\textendash}
+
+\title{Multimodal VAEs for TCGA Multi-Omics Integration: Which Way to Combine Cancer Data Works Best?}
+\author{Farhad Zamani}
+\institute{DT8122 Probabilistic Artificial Intelligence --- NTNU}
+\date{Summer 2026}
+
+\begin{document}
+\begin{frame}[t]
+
+% ---- Title ----
+\begin{center}
+{\veryHuge \textbf{Multimodal VAEs for TCGA Multi-Omics Integration}}\\[0.3cm]
+{\Large Which Way to Combine Cancer Data Works Best?}\\[0.2cm]
+{\large Farhad Zamani \quad\textbar\quad DT8122 Probabilistic AI --- NTNU \quad\textbar\quad Summer 2026}
+\end{center}
+\vspace{0.5cm}
+
+\begin{columns}[t]
+
+% ============ COLUMN 1 ============
+\begin{column}{0.48\textwidth}
+
+% --- Motivation ---
+\begin{block}{1.\quad Motivation: Why Multi-Omics Integration?}
+\begin{itemize}
+\item Each omics layer captures a different aspect of tumour biology --- \textcolor{mrnacolor}{\textbf{mRNA}} (transcription), \textcolor{mirnacolor}{\textbf{miRNA}} (post-transcriptional regulation), \textcolor{methcolor}{\textbf{methylation}} (epigenetics), \textcolor{cnvcolor}{\textbf{CNV}} (Copy-Number Variation --- structural alterations). No single layer tells the full story.
+\item \textbf{The Cancer Genome Atlas (TCGA)}'s matched multi-omics for 33 cancer types is an ideal testbed for integration methods.
+\item \textbf{Why Variational Autoencoders (VAEs)?} High-dimensional data, a probabilistic latent space, cross-modal generation, and (in principle) graceful handling of missing modalities \citep{baiao2025review}.
+\item Related to our own prior work, miDGD \citep{zamani2026midgd}, which predicts miRNA expression from mRNA using a Deep Generative Decoder (DGD) --- here we generalise from a two-modality, cross-modal \emph{prediction} setting to a four-modality, jointly-\emph{fused} latent space.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- SOTA ---
+\begin{block}{2.\quad State-of-the-Art}
+\begin{itemize}
+\item \textbf{Classical}: MOFA+ \citep{argelaguet2020mofa} (Bayesian factor analysis, non-amortised); iClusterPlus, SNF (joint clustering).
+\item \textbf{VAE-based}: OmiVAE \citep{zhang2019omivae}, MoVAE \citep{rahmanian2024movae}, MCluster-VAE \citep{rongetal2022}, Deconfounding VAEs \citep{li2024deconfounding}.
+\item \textbf{Fusion}: Product-of-Experts (PoE) \citep{wugoodman2018mvae} vs.\ Mixture-of-Experts (MoE) \citep{shi2019mmvae}; barycentric unification \citep{qiu2025barycentric}; shared/private disentanglement is hard \citep{kaspar2024disentangling}.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Architecture ---
+\begin{block}{3.\quad Multimodal VAE Architecture}
+\begin{itemize}
+\item Each modality $k$ has its own encoder/decoder; a \textbf{fusion module} combines them into one shared latent variable $z$. Training maximises:
+\[
+\mathcal{L} = \textstyle\sum_{k} \mathbb{E}_q[\log p_{\theta_k}(x_k|z)] - \mathrm{KL}(q(z|x_1,\ldots,x_K) \| p(z))
+\]
+where $\mathrm{KL}$ is the Kullback--Leibler divergence, regularising the fused posterior toward a simple prior.
+\end{itemize}
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{figures/concept/multimodal_architecture.pdf}
+\end{center}
+
+\begin{itemize}
+\item \textbf{Four fusion strategies}:
+  \begin{itemize}
+  \item \textbf{Product-of-Experts (PoE)} \citep[p.~3]{wugoodman2018mvae}: precision-weighted mean, closed form.
+  \item \textbf{Mixture-of-Experts (MoE)} \citep[p.~4]{shi2019mmvae}: one expert sampled per training step, averaged at test time.
+  \item \textbf{Concat}: raw features $\to$ one encoder.
+  \item \textbf{Shared} (this work): per-modality embedding $\to$ one shared trunk, below.
+  \end{itemize}
+\end{itemize}
+
+\begin{center}
+\includegraphics[width=0.8\textwidth]{figures/concept/shared_fusion_detail.pdf}
+\end{center}
+\end{block}
+\vfill
+
+% --- Questions ---
+\begin{alertblock}{4.\quad Concrete Research Questions}
+Three things we wanted to find out using a multimodal VAE:
+\begin{itemize}
+\item \textbf{Q1}: Does fusing all four omics layers separate cancer types better than any single layer alone?
+\item \textbf{Q2}: Can that same fused representation also predict tumor purity, despite never being trained on it?
+\item \textbf{Q3}: If a modality is missing at test time, does the fusion strategy that wins with complete data stay reliable --- or does robustness require a different trade-off?
+\end{itemize}
+\end{alertblock}
+\vfill
+
+% --- Data + methodology ---
+\begin{block}{5.\quad Data, Split, and Evaluation Protocol}
+\begin{itemize}
+\item \textbf{Cohort}: 2270 patients, 5 balanced 454-each TCGA projects (BRCA/HNSC/LGG/LUAD/THCA), complete mRNA+miRNA+methylation+CNV, top-variance features (2000/200/1000/500). Bundled in the repo, no external download.
+\item Raw data was downloaded and pre-processed from GDC using the \texttt{download-tcga} pipeline: \url{https://github.com/farzamani/download-tcga/}.
+\item \textbf{Train / val / test} $=$ 1589 / 340 / 341, stratified by cancer type. Normalisation fit on train only; checkpointing on \textbf{validation} loss.
+\item \textbf{Every metric on this poster is on the held-out test split only} --- the model never sees test data during training or checkpoint selection.
+\item \textbf{Models}: PoE / MoE / Concat / Shared $+$ 4 unimodal baselines, latent dim 32, $\beta{=}1$ with 30-epoch KL warm-up (essential --- without it, Concat collapses completely), 150 epochs.
+\end{itemize}
+\end{block}
+\vfill
+
+\end{column}
+
+% ============ COLUMN 2 ============
+\begin{column}{0.48\textwidth}
+
+% --- Clustering Results ---
+\begin{block}{6.\quad Q1 --- Cancer-Type Clustering}
+\begin{center}
+\includegraphics[width=0.47\textwidth]{figures/ari_comparison.pdf}%
+\includegraphics[width=0.47\textwidth]{figures/latent_poe.pdf}
+\end{center}
+\begin{itemize}
+\item \textbf{Yes}: every fusion strategy beats every unimodal baseline; best multimodal (PoE, Adjusted Rand Index (ARI) $=0.493$) exceeds best unimodal (methylation, ARI $=0.256$) by $+0.24$ ARI on a balanced, held-out 5-way test set.
+\item PCA of the PoE-fusion latent (above) separates all 5 cancer types visibly using only 2 of 32 latent dimensions.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Purity regression ---
+\begin{block}{7.\quad Q2 --- Tumor Purity Regression}
+\begin{center}
+\includegraphics[width=0.58\textwidth]{figures/purity_r2_comparison.pdf}
+\end{center}
+\begin{itemize}
+\item \textbf{Yes}: all four fusion strategies clear R$^2\approx0.48$--$0.55$ (best: MoE, $0.553$) vs.\ best unimodal $0.274$ (methylation) --- purity was never a training signal, only an XGBoost probe on the frozen latent.
+\item Fusion strategies are close to each other on both full-data tasks (ARI: $0.45$--$0.49$; R$^2$: $0.48$--$0.55$) --- \emph{that} multiple modalities are combined matters more than \emph{how}, when all four are present.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Ablation ---
+\begin{block}{8.\quad Q3 --- Modality-Subset Ablation}
+\begin{center}
+\includegraphics[width=0.92\textwidth]{figures/modality_ablation.pdf}
+\end{center}
+\begin{itemize}
+\item For every fusion strategy, every non-empty subset of the 4 modalities is used as input (missing modalities: dropped from the PoE/MoE expert pool; zero-imputed for Concat/Shared); both tasks are re-scored on the test split.
+\item \textbf{Clustering is robust to missing modalities} for all four strategies --- ARI stays in the $0.3$--$0.5$ band even from a single modality; cancer-type signal is redundant across omics layers.
+\item \textbf{Purity regression is far less robust, except for MoE}: with a single modality, Concat's and Shared's median R$^2$ turn \textbf{negative} ($-0.44$, $-0.16$) --- worse than predicting the mean --- and PoE is unstable (median $0.05$, but one subset drops to $-2.3$). Only \textbf{MoE stays clearly positive at every subset size} (median R$^2$: $0.37$ with one modality, $0.55$ with four) --- the only strategy actually \emph{trained} for this: one random expert per step makes a missing modality at test time look like ordinary training.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Takeaway & Challenges ---
+\begin{alertblock}{9.\quad Takeaway \& Challenges}
+\begin{itemize}
+\item Integrating all four omics layers beats every single modality, on both tasks --- multimodal fusion is worth the extra complexity. No single fusion strategy dominates both: PoE wins clustering, MoE wins purity regression, all four are close on full data.
+\item Under missing data: Concat and Shared go R$^2$-negative with only one modality present, and PoE turns unstable (a near-zero median with an extreme negative outlier) --- all three are trained on complete data only. \textbf{MoE is the sole exception} --- robustness comes from \emph{how} a model is trained, not which fusion formula it uses.
+\item CNV is consistently the weakest modality, not because of feature count --- miRNA (200 features) and methylation (1000) both beat mRNA/CNV despite fewer columns; gene-level CNV values are likely redundant (adjacent genes on the same amplified/deleted segment are near-identical).
+\item \textbf{Challenges}: one Gaussian (MSE) likelihood poorly fits methylation ($[0,1]$-bounded) and redundant, segmental CNV alike --- modality-specific likelihoods are hard to tune without ground truth to validate against. Robustness must be judged on the downstream task (Q3), since reconstruction error can look fine even as it collapses.
+\item \textbf{Measuring future success}: scaling to all 33 TCGA types succeeds if ARI recovers known tissue-driven separation, and MoE's robustness ranking holds rather than flips.
+\end{itemize}
+\end{alertblock}
+\vfill
+
+\end{column}
+\end{columns}
+
+% ---- Footer ----
+\vspace{0.3cm}
+\begin{block}{References}
+\begin{multicols}{3}
+\tiny
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{multicols}
+\end{block}
+
+\end{frame}
+\end{document}

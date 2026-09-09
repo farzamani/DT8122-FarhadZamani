@@ -1,0 +1,199 @@
+% Poster 1: Variational Autoencoders — Concepts
+% DT8122 Probabilistic Artificial Intelligence
+% Compile: pdflatex poster1.tex && bibtex poster1 && pdflatex poster1.tex && pdflatex poster1.tex
+%
+% Requires: beamer, beamerposter, graphicx, natbib
+% Install (TeX Live): tlmgr install beamerposter
+%
+% All diagrams are hand-authored SVG files in figures/concept/*.svg — fully
+% editable, not AI-generated images. Each is rendered to PDF for embedding
+% via `rsvg-convert -f pdf -o figures/concept/NAME.pdf figures/concept/NAME.svg`
+% (the pre-built PDFs are already in that directory).
+
+\documentclass[final]{beamer}
+\usepackage[size=a0, orientation=portrait, scale=1.39]{beamerposter}
+\usetheme{Berlin}
+\usecolortheme{seahorse}
+
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{natbib}
+\bibpunct{(}{)}{;}{a}{,}{,}
+\usepackage{hyperref}
+\usepackage{multicol}
+
+% Colour scheme
+\definecolor{primaryblue}{HTML}{0279EE}
+\definecolor{accentorange}{HTML}{FF9400}
+\definecolor{darkgray}{HTML}{333333}
+\definecolor{lightbg}{HTML}{F5F8FC}
+
+\setbeamercolor{block title}{fg=white, bg=primaryblue}
+\setbeamercolor{block body}{fg=darkgray, bg=lightbg}
+\setbeamercolor{block alerted title}{fg=white, bg=accentorange}
+\setbeamercolor{block alerted body}{fg=darkgray, bg=lightbg}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{\textendash}
+
+\title{Variational Autoencoders: Squeezing Data Into a Latent Space (and Getting It Back)}
+\author{Farhad Zamani}
+\institute{DT8122 Probabilistic Artificial Intelligence --- NTNU}
+\date{Summer 2026}
+
+\begin{document}
+\begin{frame}[t]
+
+% ---- Title ----
+\begin{center}
+{\veryHuge \textbf{Variational Autoencoders}}\\[0.3cm]
+{\Large Squeezing Data Into a Latent Space (and Getting It Back)}\\[0.2cm]
+{\large Farhad Zamani \quad\textbar\quad DT8122 Probabilistic AI --- NTNU \quad\textbar\quad Summer 2026}
+\end{center}
+\vspace{0.5cm}
+
+\begin{columns}[t]
+
+% ============ COLUMN 1 ============
+\begin{column}{0.48\textwidth}
+
+% --- Motivation ---
+\begin{block}{1.\quad Motivation: The Intractable Posterior}
+\begin{itemize}
+\item A \textbf{Variational Autoencoder (VAE)} is a joint model $p(x,z)=p(x|z)\,p(z)$ over observed data $x$ and an unobserved latent variable $z$. Its posterior $p(z|x) = p(x|z)p(z)/p(x)$ answers ``given this data point, what latent variable likely produced it?''
+\item But $p(x)=\int p(x|z)p(z)\,dz$ is \textbf{intractable} once $p(x|z)$ is a deep network \citep[p.~16]{kingma2019intro}: there is no closed-form way to answer that question exactly.
+\item \textbf{Variational inference}: approximate $p(z|x)$ with a tractable $q_\phi(z|x)$, minimising the \textbf{Kullback--Leibler (KL) divergence} $\mathrm{KL}(q_\phi(z|x)\|p(z|x))$ --- a standard measure of how one probability distribution differs from another \citep{rezende2014stochastic}.
+\item \textbf{The VAE idea}: \emph{amortise} inference with one encoder network mapping $x\to\phi$ directly, instead of optimising $\phi$ per data point \citep[p.~3]{kingma2014vae} --- one trained network answers the question for \emph{any} new patient instantly, rather than re-solving an optimisation problem each time.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- ELBO ---
+\begin{block}{2.\quad The Evidence Lower Bound (ELBO)}
+Since $\log p(x)$ itself is out of reach, VAEs maximise a tractable lower bound on it instead:
+\begin{center}
+\resizebox{\linewidth}{!}{$
+\log p(x) \geq \underbrace{\mathbb{E}_{q_\phi(z|x)}[\log p_\theta(x|z)]}_{\text{reconstruction}} - \underbrace{\mathrm{KL}(q_\phi(z|x) \| p(z))}_{\text{regularisation}} = \text{ELBO}
+$}
+\end{center}
+In plain terms: reconstruct the input well, but keep the latent variable's distribution close to a simple prior. The gap between $\log p(x)$ and the ELBO is exactly $\mathrm{KL}(q_\phi(z|x)\|p(z|x))$ --- so maximising the ELBO \emph{is} minimising that KL.
+\end{block}
+\vfill
+
+% --- Architecture + Reparameterization ---
+\begin{block}{3.\quad VAE Architecture and the Reparameterization Trick}
+\begin{itemize}
+\item \textbf{Encoder} $q_\phi(z|x)$: $x\to(\mu,\log\sigma^2)$. \textbf{Decoder} $p_\theta(x|z)$: $z\to\hat x$. Training objective:
+\[
+\mathcal{L} = \mathbb{E}_{q_\phi}[\|x - \hat{x}\|^2] + \beta \cdot \mathrm{KL}(q_\phi(z|x) \| p(z))
+\]
+$\beta=1$ for the standard VAE, $\beta>1$ for $\beta$-VAE \citep[p.~3]{higgins2017beta}.
+\end{itemize}
+
+\begin{center}
+\includegraphics[width=\textwidth]{figures/concept/vae_architecture.pdf}
+\end{center}
+
+\begin{itemize}
+\item \textbf{The catch}: sampling $z\sim q_\phi(z|x)$ (the dashed box above) is \textbf{not differentiable} --- gradients can't flow through a random draw.
+\item \textbf{Fix} \citep[p.~4]{kingma2014vae}: rewrite it as a deterministic function of external noise instead:
+\[
+z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I)
+\]
+\item Gradients flow through $\mu,\sigma$; $\varepsilon$ needs none --- this is the \textbf{Stochastic Gradient Variational Bayes (SGVB)} estimator, what makes end-to-end backpropagation through a stochastic layer possible at all.
+\item Too much KL weight $\to$ posterior collapse; too little $\to$ an unregularised, unstructured latent.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Pitfalls ---
+\begin{alertblock}{4.\quad Common Pitfalls}
+\begin{itemize}
+\item \textbf{Posterior collapse}: decoder ignores $z$ entirely (learns to reconstruct from $z\approx$ noise), $q_\phi(z|x)\to p(z)$, $\mathrm{KL}\to 0$ \citep[p.~33]{kingma2019intro} --- the latent space stops encoding anything about the input.
+\item \textbf{Amortisation gap}: one $\phi$ for all $x$ underfits vs.\ per-instance VI.
+\item \textbf{Prior mismatch}: $\mathcal N(0,I)$ may be too simple for the true structure.
+\item \textbf{Tighter $\neq$ better}: the \textbf{Importance-Weighted Autoencoder (IWAE)} bound reduces gradient bias but can raise variance.
+\end{itemize}
+\end{alertblock}
+\vfill
+
+\end{column}
+
+% ============ COLUMN 2 ============
+\begin{column}{0.48\textwidth}
+
+% --- Training in Practice ---
+\begin{block}{5.\quad Training in Practice}
+\begin{itemize}
+\item \textbf{KL warm-up}: ramp $\beta:0\to1$ over the first epochs so the decoder learns to use $z$ before the KL term starts pushing it toward the prior \citep[p.~33]{kingma2019intro}. Skipping this is a common, easy-to-miss cause of collapse --- with no architecture change at all, this single scheduling choice was the difference between a useless and a highly informative latent space in this project.
+\item \textbf{Free bits}: floor the per-dimension KL so no unit gets fully suppressed.
+\item \textbf{Monitor per-dim KL}: units stuck at $\approx0$ signal collapse.
+\item \textbf{Match decoder power to need}: an overly strong decoder can reconstruct while ignoring $z$ entirely.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Evaluation ---
+\begin{block}{6.\quad Evaluating a Trained VAE}
+\begin{itemize}
+\item \textbf{Marginal log-likelihood}: IWAE bound gives a tighter estimate than the ELBO itself \citep[p.~31]{kingma2019intro}.
+\item \textbf{Reconstruction error}: necessary, not sufficient --- a collapsed posterior can still reconstruct well if the decoder alone is strong enough to ignore $z$.
+\item \textbf{Sample quality}: Fr\'echet Inception Distance (FID) / Inception Score for image generation.
+\item \textbf{Latent utility}: does $z$ actually support the downstream task (e.g.\ separating patient groups)? Only measuring that task directly answers this --- a good ELBO does not guarantee a useful latent space.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Extensions ---
+\begin{block}{7.\quad Key Extensions}
+\begin{itemize}
+\item \textbf{$\beta$-VAE} \citep[p.~3]{higgins2017beta}: reweight the KL term, $\mathcal{L}_\beta = \mathbb{E}_{q_\phi}[\log p_\theta(x|z)] - \beta\cdot\mathrm{KL}(q_\phi(z|x)\|p(z))$.
+  \begin{itemize}
+  \item $\beta>1$ pushes harder toward the prior, encouraging each latent dimension to capture one independent factor of variation (\emph{disentanglement}) at the cost of reconstruction fidelity; $\beta<1$ does the opposite.
+  \end{itemize}
+\item \textbf{Multimodal VAE}: when a subject is described by $K$ different data types (e.g.\ several molecular measurements), give each its own encoder $q_k(z|x_k)$ and decoder, then \emph{fuse} the $K$ posteriors into one joint $q(z|x_1,\ldots,x_K)$:
+  \begin{itemize}
+  \item \textbf{Product-of-Experts (PoE)} \citep[p.~3]{wugoodman2018mvae}: multiply the Gaussians, $q(z|x_{1:K}) \propto p(z)\prod_k q_k(z|x_k)$ --- closed form, precision-weighted:
+  \[
+  T = \textstyle\sum_k \tfrac{1}{\sigma_k^2}, \qquad \mu = \frac{\sum_k \mu_k/\sigma_k^2}{T}, \qquad \sigma^2 = \frac{1}{T}
+  \]
+  Confident experts (low $\sigma_k^2$) dominate; the fused posterior is \emph{tighter} than any individual one.
+  \item \textbf{Mixture-of-Experts (MoE)} \citep[p.~4]{shi2019mmvae}: uniformly mix instead of multiply, $q(z|x_{1:K}) = \tfrac{1}{K}\sum_k q_k(z|x_k)$ --- a single expert is sampled per training step; softer, more robust to a badly-fit modality, but the fused posterior is \emph{looser}.
+  \item \textbf{Concat} / \textbf{Shared trunk}: simpler alternatives that combine raw features (or per-modality embeddings) before a single shared encoder, rather than fusing separate posteriors.
+  \end{itemize}
+\item \textbf{Conditional VAE (CVAE)}: condition encoder/decoder on side information $c$ (e.g.\ known subtype) for controlled generation.
+\item \textbf{IWAE}: multiple importance-weighted samples $\to$ a strictly tighter bound than the plain ELBO.
+\end{itemize}
+\end{block}
+\vfill
+
+% --- Applications ---
+\begin{block}{8.\quad Biological and Clinical Applications}
+\begin{itemize}
+\item \textbf{Multi-omics integration}: fuse transcriptomic, epigenetic, and genomic layers from the same patient into one latent representation of tumour biology \citep{argelaguet2020mofa}.
+\item \textbf{Patient stratification}: cluster the learned latent space to recover cancer subtypes or discover novel ones, without hand-crafted features \citep{rongetal2022}.
+\item \textbf{Biomarker \& latent-trait discovery}: probe the frozen latent space for known clinical variables (e.g.\ tumour purity, survival) to test what biology the model captured unsupervised \citep{hira2021ovarian}.
+\item \textbf{Missing-modality imputation}: a fused latent can still be inferred --- and other modalities predicted --- when an expensive or unavailable assay is missing for a given patient \citep{wugoodman2018mvae}.
+\item \textbf{Synthetic data augmentation}: generate realistic synthetic patient profiles to enlarge small cohorts, e.g.\ for rare cancer subtypes \citep{kingma2019intro}.
+\end{itemize}
+\end{block}
+\vfill
+
+\end{column}
+\end{columns}
+
+% ---- Footer ----
+\vspace{0.3cm}
+\begin{block}{References}
+\begin{multicols}{3}
+\tiny
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{multicols}
+\end{block}
+
+\end{frame}
+\end{document}
