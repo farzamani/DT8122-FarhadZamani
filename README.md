@@ -25,6 +25,10 @@ A multimodal Variational Autoencoder that fuses four TCGA omics modalities — m
 └── README.md                     
 ```
 
+## Data
+
+The bundled dataset in `data/tcga/` was downloaded and pre-processed from GDC using the [download-tcga](https://github.com/farzamani/download-tcga/) pipeline.
+
 ## Setup
 
 Run below to install dependencies:
