@@ -4,6 +4,15 @@ This repository is the poster + prototype submission for the **DT8122 Probabilis
 
 A multimodal Variational Autoencoder that fuses four TCGA omics modalities — mRNA, miRNA, DNA methylation, gene-level CNV — into a shared latent space, evaluated on cancer-type clustering and tumor-purity regression. Four fusion strategies are compared: PoE, MoE, Concat, and Shared (this project's own contribution).
 
+## Model overview
+
+<p align="center">
+  <img src="posters/figures/concept/Multimodal VAE Fusion.svg" width="45%" alt="Multimodal VAE fusion architecture (PoE / MoE / Concat)">
+  <img src="posters/figures/concept/Multimodal VAE Shared.svg" width="45%" alt="Shared-encoder multimodal VAE architecture">
+</p>
+
+*Left:* per-modality encoders combined via PoE/MoE/Concat fusion into one latent space. *Right:* the Shared architecture, this project's own contribution, using a single encoder across modalities.
+
 ## Repository structure
 
 ```
